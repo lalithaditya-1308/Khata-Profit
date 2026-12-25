@@ -214,21 +214,19 @@ export function mentionsSettings(text: string): boolean {
 
 export type VoiceControl = 'stop' | 'confirm' | 'cancel';
 
-/** "Start listening" and the same words in Indian languages. */
-const START_COMMAND =
-  /^(?:start\s+listening|start\s+listen|start\s+voice|start\s+the\s+voice|start\s+voice\s+input|start\s+mic|start\s+the\s+mic|start\s+microphone|voice\s+on|voice\s+input\s+on|turn\s+on\s+voice|turn\s+on\s+the\s+voice|turn\s+on\s+voice\s+input|turn\s+on\s+listening|turn\s+on\s+the\s+mic|turn\s+on\s+mic|mic\s+on|listen\s+to\s+me|listen\s+again|listen\s+now|listen|resume\s+listening|resume|wake\s+up|sunna\s+shuru\s+karo|sunna\s+shuru|sunna\s+chalu\s+karo|suno|sunai\s+do|awaaz\s+chalu\s+karo|aawaz\s+chalu\s+karo|awaaz\s+on|voice\s+chalu\s+karo|mic\s+chalu\s+karo|wapas\s+suno|सुनना\s+शुरू\s+करो|सुनना\s+शुरू|सुनो|सुनाई\s+दो|आवाज\s+चालू\s+करो|आवाज़\s+चालू\s+करो|वॉइस\s+चालू\s+करो|वॉयस\s+चालू\s+करो|माइक\s+चालू\s+करो|वापस\s+सुनो|వినడం\s+ప్రారంభించు|వినండి|వినిపించు|వాయిస్\s+ఆన్|మైక్\s+ఆన్|மறுபடியும்\s+கேள்|கேட்க\s+தொடங்கு|கேள்|வாய்ஸ்\s+ஆன்|மைக்\s+ஆன்|ಕೇಳಲು\s+ಪ್ರಾರಂಭಿಸು|ಮತ್ತೆ\s+ಕೇಳು|ಕೇಳು|ವಾಯ್ಸ್\s+ಆನ್|ಮೈಕ್\s+ಆನ್)$/iu;
+/** "Start listening" and the same words in Indian languages. It can sit inside a longer sentence. */
+const START_PHRASE =
+  /(?:^|\s)(?:start\s+listening|start\s+listen|start\s+voice|start\s+the\s+voice|start\s+voice\s+input|start\s+mic|start\s+the\s+mic|start\s+microphone|voice\s+on|voice\s+input\s+on|turn\s+on\s+voice|turn\s+on\s+the\s+voice|turn\s+on\s+voice\s+input|turn\s+on\s+listening|turn\s+on\s+the\s+mic|turn\s+on\s+mic|mic\s+on|listen\s+to\s+me|listen\s+again|listen\s+now|listen|resume\s+listening|resume|wake\s+up|sunna\s+shuru\s+karo|sunna\s+shuru|sunna\s+chalu\s+karo|suno|sunai\s+do|awaaz\s+chalu\s+karo|aawaz\s+chalu\s+karo|awaaz\s+on|voice\s+chalu\s+karo|mic\s+chalu\s+karo|wapas\s+suno|सुनना\s+शुरू\s+करो|सुनना\s+शुरू|सुनो|सुनाई\s+दो|आवाज\s+चालू\s+करो|आवाज़\s+चालू\s+करो|वॉइस\s+चालू\s+करो|वॉयस\s+चालू\s+करो|माइक\s+चालू\s+करो|वापस\s+सुनो|వినడం\s+ప్రారంభించు|వినండి|వినిపించు|వాయిస్\s+ఆన్|మైక్\s+ఆన్|மறுபடியும்\s+கேள்|கேட்க\s+தொடங்கு|கேள்|வாய்ஸ்\s+ஆன்|மைக்\s+ஆன்|ಕೇಳಲು\s+ಪ್ರಾರಂಭಿಸು|ಮತ್ತೆ\s+ಕೇಳು|ಕೇಳು|ವಾಯ್ಸ್\s+ಆನ್|ಮೈಕ್\s+ಆನ್)(?=\s|$)/iu;
 
-/** True when the spoken words ask the app to listen again. */
+/** True when the spoken words ask the app to listen. Extra words around it are ok. */
 export function parseStartListening(transcript: string): boolean {
   const text = transcript
     .toLowerCase()
     .replace(/[.,!?;:"'()।]/g, ' ')
     .replace(/\s+/g, ' ')
-    .trim()
-    .replace(/^(?:please|now|ok|okay)\s+/, '')
-    .replace(/\s+(?:please|now|karo|kar do|kijiye)$/, '')
     .trim();
-  return !!text && START_COMMAND.test(text);
+  if (!text) return false;
+  return START_PHRASE.test(text);
 }
 
 const STOP_COMMAND =

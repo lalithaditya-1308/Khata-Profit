@@ -250,7 +250,7 @@ export function ShopLayout() {
         </div>
       )}
 
-      <AgentPanel open={agentOpen} onClose={() => setAgentOpen(false)} />
+      <AgentPanel open={agentOpen} onOpen={() => setAgentOpen(true)} onClose={() => setAgentOpen(false)} />
     </div>
   );
 }

@@ -64,7 +64,7 @@ import { Icon } from './Icon';
  * products and current screen as context. If the AI cannot answer, the app
  * uses its built-in rules, so voice input always works.
  */
-export function AgentPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function AgentPanel({ open, onOpen, onClose }: { open: boolean; onOpen: () => void; onClose: () => void }) {
   const { t, lang, setLang } = useI18n();
   const { setTheme } = useTheme();
   const voice = useVoice();
@@ -86,6 +86,8 @@ export function AgentPanel({ open, onClose }: { open: boolean; onClose: () => vo
   const wakeRecorderRef = useRef<VoiceRecorder | null>(null);
   const startWakeRef = useRef<() => void>(() => {});
   const resumePauseRef = useRef<() => void>(() => {});
+  const wakeOpenedRef = useRef<() => void>(() => {});
+  const onOpenRef = useRef(onOpen);
   const recorderRef = useRef<VoiceRecorder | null>(null);
   const wantListenRef = useRef(false);
   const confRef = useRef(0);
@@ -104,6 +106,7 @@ export function AgentPanel({ open, onClose }: { open: boolean; onClose: () => vo
   const speechCtor = getSpeechRecognition();
 
   openRef.current = open;
+  onOpenRef.current = onOpen;
   draftIdRef.current = draftId;
 
   const clearIdleTimer = () => {
@@ -175,14 +178,27 @@ export function AgentPanel({ open, onClose }: { open: boolean; onClose: () => vo
     wr?.cancel();
   };
 
+  /** True while the wake words ("start listening") should stay open. */
+  const wantsWake = (): boolean => (openRef.current ? pausedRef.current : true);
+
   /**
-   * While paused, keep only a small wake listener open. It looks for
-   * "start listening" and throws away all other sounds.
+   * Keep a small wake listener open. It works while paused and also while the
+   * voice bar is closed, so "start listening" opens the voice input with no tap.
+   * All other sounds are thrown away.
    */
   const startWake = () => {
     stopWake();
-    if (!openRef.current || !pausedRef.current) return;
+    if (!wantsWake()) return;
     wakeWantRef.current = true;
+    // Let the old microphone stream close before the new listener starts.
+    wakeRestartRef.current = window.setTimeout(() => {
+      wakeRestartRef.current = null;
+      launchWake(0);
+    }, 350);
+  };
+
+  const launchWake = (attempt: number) => {
+    if (!wakeWantRef.current || !wantsWake()) return;
     if (speechCtor) {
       try {
         const rec = new speechCtor();
@@ -194,32 +210,48 @@ export function AgentPanel({ open, onClose }: { open: boolean; onClose: () => vo
           if (wakeRef.current !== rec) return;
           const { finalText, interim } = readSpeechEvent(event);
           const said = [finalText, interim].filter(Boolean).join(' ').trim();
-          if (said && parseStartListening(said)) resumePauseRef.current();
+          if (said && parseStartListening(said)) wakeOpenedRef.current();
         };
         rec.onerror = (event: any) => {
           if (wakeRef.current !== rec) return;
           const code = String(event?.error ?? '');
           if (code === 'no-speech' || code === 'aborted') return;
-          stopWake();
+          if (code === 'not-allowed' || code === 'service-not-allowed') {
+            wakeRef.current = null;
+            wakeWantRef.current = false;
+            return;
+          }
+          wakeRef.current = null;
+          if (wakeWantRef.current && wantsWake()) {
+            wakeRestartRef.current = window.setTimeout(() => {
+              wakeRestartRef.current = null;
+              launchWake(attempt + 1);
+            }, 800);
+          }
         };
         rec.onend = () => {
           if (wakeRef.current !== rec) return;
-          if (!wakeWantRef.current || !openRef.current || !pausedRef.current) {
-            wakeRef.current = null;
-            return;
-          }
-          try {
-            rec.start();
-          } catch {
-            wakeRef.current = null;
-            wakeWantRef.current = false;
-          }
+          wakeRef.current = null;
+          if (!wakeWantRef.current || !wantsWake()) return;
+          // Browsers stop after a pause. Start the wake listener again.
+          wakeRestartRef.current = window.setTimeout(() => {
+            wakeRestartRef.current = null;
+            launchWake(0);
+          }, 300);
         };
         wakeRef.current = rec;
         rec.start();
         return;
       } catch {
-        wakeWantRef.current = false;
+        wakeRef.current = null;
+        if (attempt < 2 && wakeWantRef.current && wantsWake()) {
+          wakeRestartRef.current = window.setTimeout(() => {
+            wakeRestartRef.current = null;
+            launchWake(attempt + 1);
+          }, 600);
+        } else {
+          wakeWantRef.current = false;
+        }
         return;
       }
     }
@@ -244,12 +276,12 @@ export function AgentPanel({ open, onClose }: { open: boolean; onClose: () => vo
         wakeRecorderRef.current = null;
         void speakToText(wavBase64)
           .then((words) => {
-            if (!openRef.current || !pausedRef.current) return;
-            if (parseStartListening(words)) resumePauseRef.current();
+            if (!wakeWantRef.current || !wantsWake()) return;
+            if (parseStartListening(words)) wakeOpenedRef.current();
             else startWakeRef.current();
           })
           .catch(() => {
-            if (openRef.current && pausedRef.current) startWakeRef.current();
+            if (wakeWantRef.current && wantsWake()) startWakeRef.current();
           });
       },
       onError: () => {
@@ -290,6 +322,21 @@ export function AgentPanel({ open, onClose }: { open: boolean; onClose: () => vo
     resumeListening(200);
   };
   resumePauseRef.current = resumeFromPause;
+
+  /** Wake words heard: open the voice bar when closed, or resume when paused. */
+  const wakeOpened = () => {
+    if (openRef.current) {
+      resumeFromPause();
+      return;
+    }
+    stopWake();
+    clearHeard();
+    setError(null);
+    setDraftId(null);
+    draftIdRef.current = null;
+    onOpenRef.current();
+  };
+  wakeOpenedRef.current = wakeOpened;
 
   const cancelRecorder = () => {
     const rec = recorderRef.current;
@@ -554,6 +601,9 @@ export function AgentPanel({ open, onClose }: { open: boolean; onClose: () => vo
       setError(null);
       setDraftId(null);
       draftIdRef.current = null;
+      // Closed voice bar: keep the wake listener on so "start listening" opens
+      // the voice input with no screen tap.
+      startWakeRef.current();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);

@@ -297,7 +297,7 @@ export const en: Record<string, string> = {
   'agent.voiceError': 'Voice stopped. Check microphone permission and internet, then try again.',
   'agent.review': 'Check the draft, fix it if needed, then confirm.',
   'agent.voiceOn': 'Voice On',
-  'agent.alwaysOnHint': 'Say "stop listening" to pause, and "start listening" to speak again. Tap Stop to turn the mic off fully.',
+  'agent.alwaysOnHint': 'Say "stop listening" to pause, and "start listening" to speak again. You can say "start listening" any time, even when this bar is closed.',
   'agent.paused': 'Voice paused',
   'agent.pausedHint': 'Say "start listening" to speak again. No tap is needed.',
   'agent.resumed': 'Listening again',
