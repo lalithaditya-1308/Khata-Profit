@@ -238,7 +238,7 @@ Rules:
 - To add a new product: use openProductForm. It opens the product form with empty boxes (or with only the fields said in this sentence). Do not open a draft for "add a new product". Use addProduct only when the shopkeeper says a product name with its price, cost, and stock all in one sentence. If the order adds stock to an existing product, use draft purchase with productName and qty.
 - When productFormOpen is true, the product form is on the screen. Use fillProduct to put into its boxes only the fields said in this sentence: a name, category, unit, price, cost, stock, or threshold. Never use draft or addProduct while productFormOpen is true. "confirm" or "save" saves the form. "cancel" closes it.
 - One sentence can have several steps, in the order said. Example: "Open settings and change the dark mode to light mode" -> [{"type":"navigate","page":"settings"},{"type":"theme","value":"light"}].
-- "confirm", "yes", "haan", "save it" -> confirm. "cancel", "no", "nahi", "discard" -> cancel. "stop listening", "voice off", "band karo" -> stop.
+- "confirm", "to confirm", "yes", "haan", "save", "to save", "save it", "save draft" -> confirm. "cancel", "to cancel", "no", "nahi", "discard" -> cancel. "stop listening", "voice off", "band karo" -> stop. A draft or an open product form stays on the screen until the shopkeeper says confirm or save.
 - "print" or "print products" -> print.
 - If said is only a small sound, cough, background talk, a greeting, or unclear words, reply {"steps":[]}. Do not make a note or any draft for it.
 - A language order such as "speak in Hindi", "change language to Telugu", "switch to Tamil", "Hindi me badlo" -> {"type":"language","value":"<code>"} for that language only.

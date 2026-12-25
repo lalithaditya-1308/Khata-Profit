@@ -232,18 +232,22 @@ export function parseStartListening(transcript: string): boolean {
 const STOP_COMMAND =
   /^(?:stop|stop listening|stop voice|stop the voice|stop mic|stop the mic|stop microphone|stop the microphone|voice off|voice input off|turn off voice|turn off the voice|turn off voice input|turn off listening|turn off the mic|turn off mic|mic off|mute|mute mic|mute voice|close voice|exit voice|band karo|sunna band karo|sunna band|voice band karo|voice band|mic band karo|mic band|awaaz band|awaaz band karo|aawaz band|aawaz band karo|ruko|सुनना बंद करो|सुनना बंद|आवाज बंद करो|आवाज बंद|वॉइस बंद करो|वॉइस बंद|वॉयस बंद करो|वॉयस बंद|माइक बंद करो|माइक बंद|रुको|ఆపు|ఆపండి|వినడం ఆపు|వాయిస్ ఆఫ్|మైక్ ఆఫ్|நிறுத்து|நிறுத்துங்கள்|கேட்பதை நிறுத்து|வாய்ஸ் ஆஃப்|ನಿಲ್ಲಿಸು|ಕೇಳುವುದನ್ನು ನಿಲ್ಲಿಸು|ವಾಯ್ಸ್ ಆಫ್)$/iu;
 
+// Small helper words that can sit next to a yes/no word: "to confirm", "save karo", "please save it".
 const CONFIRM_WORDS = new Set([
   'yes', 'yeah', 'yep', 'ya', 'haan', 'han', 'ha', 'haa', 'ok', 'okay', 'confirm', 'confirmed', 'save',
   'correct', 'done', 'sahi', 'pakka', 'हाँ', 'हां', 'सही', 'पक्का', 'అవును', 'సరే', 'ஆம்', 'சரி', 'ಹೌದು', 'ಸರಿ',
-  // small helper words that can sit next to a yes word
-  'it', 'that', 'this', 'please', 'now', 'theek', 'thik', 'hai', 'karo', 'kar', 'do', 'है', 'ठीक', 'करो', 'कर', 'दो',
+  'yes', 'save', 'confirm',
+  'it', 'that', 'this', 'the', 'and', 'just', 'go', 'ahead', 'to', 'please', 'now', 'ji', 'draft', 'form', 'entry', 'bill', 'theek', 'thik', 'hai',
+  'karo', 'kardo', 'kar', 'do', 'de', 'denge', 'chey', 'cheyyi', 'cheyandi', 'madu', 'maadu', 'pannu', 'ko', 'la', 'nu',
+  'है', 'ठीक', 'करो', 'कर', 'दो', 'जी', 'कीजिए', 'करदो', 'हे', 'करा',
 ]);
 
 const CANCEL_WORDS = new Set([
   'no', 'nope', 'nahi', 'nahin', 'nai', 'cancel', 'discard', 'delete', 'remove', 'mat', 'radd',
   "don't", 'dont', 'not', 'नहीं', 'नही', 'रद्द', 'मत', 'वद्दु', 'వద్దు', 'క్యాన్సిల్', 'வேண்டாம்', 'ரத்து', 'ಬೇಡ', 'ರದ್ದು',
-  // small helper words that can sit next to a no word
-  'it', 'that', 'this', 'please', 'now', 'save', 'karo', 'kar', 'do', 'करो', 'कर', 'दो',
+  'it', 'that', 'this', 'the', 'and', 'just', 'to', 'please', 'now', 'ji', 'save', 'draft', 'form', 'entry', 'bill',
+  'karo', 'kardo', 'kar', 'do', 'mat', 'chey', 'cheyyi', 'cheyandi', 'madu', 'maadu', 'pannu', 'ko', 'la', 'nu',
+  'करो', 'कर', 'दो', 'जी', 'कीजिए', 'करदो', 'हे', 'करा',
 ]);
 
 /** True when every word is a control word and at least one is a real yes/no word. */
@@ -260,6 +264,9 @@ function isControlPhrase(words: string[], set: Set<string>, strong: string[]): b
 export function parseVoiceControl(transcript: string): VoiceControl | null {
   const text = transcript
     .toLowerCase()
+    .replace(/[’]/g, "'")
+    // "don't save" -> "do not save", so the no-word is easy to read.
+    .replace(/n't\b/g, ' not')
     .replace(/[.,!?;:"'()।]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
