@@ -216,7 +216,7 @@ export type VoiceControl = 'stop' | 'confirm' | 'cancel';
 
 /** "Start listening" and the same words in Indian languages. It can sit inside a longer sentence. */
 const START_PHRASE =
-  /(?:^|\s)(?:start\s+listening|start\s+listen|start\s+voice|start\s+the\s+voice|start\s+voice\s+input|start\s+mic|start\s+the\s+mic|start\s+microphone|voice\s+on|voice\s+input\s+on|turn\s+on\s+voice|turn\s+on\s+the\s+voice|turn\s+on\s+voice\s+input|turn\s+on\s+listening|turn\s+on\s+the\s+mic|turn\s+on\s+mic|mic\s+on|listen\s+to\s+me|listen\s+again|listen\s+now|listen|resume\s+listening|resume|wake\s+up|sunna\s+shuru\s+karo|sunna\s+shuru|sunna\s+chalu\s+karo|suno|sunai\s+do|awaaz\s+chalu\s+karo|aawaz\s+chalu\s+karo|awaaz\s+on|voice\s+chalu\s+karo|mic\s+chalu\s+karo|wapas\s+suno|सुनना\s+शुरू\s+करो|सुनना\s+शुरू|सुनो|सुनाई\s+दो|आवाज\s+चालू\s+करो|आवाज़\s+चालू\s+करो|वॉइस\s+चालू\s+करो|वॉयस\s+चालू\s+करो|माइक\s+चालू\s+करो|वापस\s+सुनो|వినడం\s+ప్రారంభించు|వినండి|వినిపించు|వాయిస్\s+ఆన్|మైక్\s+ఆన్|மறுபடியும்\s+கேள்|கேட்க\s+தொடங்கு|கேள்|வாய்ஸ்\s+ஆன்|மைக்\s+ஆன்|ಕೇಳಲು\s+ಪ್ರಾರಂಭಿಸು|ಮತ್ತೆ\s+ಕೇಳು|ಕೇಳು|ವಾಯ್ಸ್\s+ಆನ್|ಮೈಕ್\s+ಆನ್)(?=\s|$)/iu;
+  /(?:^|\s)(?:start\s+listening|start\s+listen|start\s+voice|start\s+the\s+voice|start\s+voice\s+input|start\s+mic|start\s+the\s+mic|start\s+microphone|voice\s+on|voice\s+input\s+on|turn\s+on\s+voice|turn\s+on\s+the\s+voice|turn\s+on\s+voice\s+input|turn\s+on\s+listening|turn\s+on\s+the\s+mic|turn\s+on\s+mic|mic\s+on|listen\s+to\s+me|listen\s+again|listen\s+now|listen|resume\s+listening|resume|wake\s+up|sunna\s+shuru\s+karo|sunna\s+shuru|sunna\s+chalu\s+karo|suno|sunai\s+do|awaaz\s+chalu\s+karo|aawaz\s+chalu\s+karo|awaaz\s+on|voice\s+chalu\s+karo|mic\s+chalu\s+karo|wapas\s+suno|सुनना\s+शुरू\s+करो|सुनना\s+शुरू|सुनो|सुनाई\s+दो|आवाज\s+चालू\s+करो|आवाज़\s+चालू\s+करो|वॉइस\s+चालू\s+करो|वॉयस\s+चालू\s+करो|माइक\s+चालू\s+करो|वापस\s+सुनो|स्टार्ट\s+लिसनिंग(?:\s+करो)?|స్టార్ట్\s+లిసెనింగ్|ஸ்டார்ட்\s+லிசனிங்|ಸ್ಟಾರ್ಟ್\s+ಲಿಸನಿಂಗ್|వినడం\s+ప్రారంభించు|వినండి|వినిపించు|వాయిస్\s+ఆన్|మైక్\s+ఆన్|மறுபடியும்\s+கேள்|கேட்க\s+தொடங்கு|கேள்|வாய்ஸ்\s+ஆன்|மைக்\s+ஆன்|ಕೇಳಲು\s+ಪ್ರಾರಂಭಿಸು|ಮತ್ತೆ\s+ಕೇಳು|ಕೇಳು|ವಾಯ್ಸ್\s+ಆನ್|ಮೈಕ್\s+ಆನ್)(?=\s|$)/iu;
 
 /** True when the spoken words ask the app to listen. Extra words around it are ok. */
 export function parseStartListening(transcript: string): boolean {
@@ -240,6 +240,10 @@ const CONFIRM_WORDS = new Set([
   'it', 'that', 'this', 'the', 'and', 'just', 'go', 'ahead', 'to', 'please', 'now', 'ji', 'draft', 'form', 'entry', 'bill', 'theek', 'thik', 'hai',
   'karo', 'kardo', 'kar', 'do', 'de', 'denge', 'chey', 'cheyyi', 'cheyandi', 'madu', 'maadu', 'pannu', 'ko', 'la', 'nu',
   'है', 'ठीक', 'करो', 'कर', 'दो', 'जी', 'कीजिए', 'करदो', 'हे', 'करा',
+  // Confirm and save words written in Indian scripts.
+  'सेव', 'कन्फर्म', 'कन्फ़र्म', 'సేవ్', 'కన్ఫర్మ్', 'சேவ்', 'உறுதி', 'உறுதிப்படுத்து', 'ಸೇವ್', 'ದೃಢೀಕರಿಸು',
+  // "save cheyandi" and the same verb words in Indian scripts.
+  'చేయి', 'చేయండి', 'చేసి', 'செய்', 'செய்யுங்கள்', 'செய்து', 'ಮಾಡಿ', 'ಮಾಡು',
 ]);
 
 const CANCEL_WORDS = new Set([
@@ -248,6 +252,7 @@ const CANCEL_WORDS = new Set([
   'it', 'that', 'this', 'the', 'and', 'just', 'to', 'please', 'now', 'ji', 'save', 'draft', 'form', 'entry', 'bill',
   'karo', 'kardo', 'kar', 'do', 'mat', 'chey', 'cheyyi', 'cheyandi', 'madu', 'maadu', 'pannu', 'ko', 'la', 'nu',
   'करो', 'कर', 'दो', 'जी', 'कीजिए', 'करदो', 'हे', 'करा',
+  'చేయి', 'చేయండి', 'చేసి', 'செய்', 'செய்யுங்கள்', 'செய்து', 'ಮಾಡಿ', 'ಮಾಡು',
 ]);
 
 /** True when every word is a control word and at least one is a real yes/no word. */
@@ -277,7 +282,7 @@ export function parseVoiceControl(transcript: string): VoiceControl | null {
     .trim();
   if (STOP_COMMAND.test(core)) return 'stop';
   const words = core.split(' ');
-  if (isControlPhrase(words, CONFIRM_WORDS, ['yes', 'yeah', 'yep', 'ya', 'haan', 'han', 'ha', 'haa', 'ok', 'okay', 'confirm', 'confirmed', 'save', 'correct', 'done', 'sahi', 'pakka', 'हाँ', 'हां', 'सही', 'पक्का', 'అవును', 'సరే', 'ஆம்', 'சரி', 'ಹೌದು', 'ಸರಿ'])) return 'confirm';
+  if (isControlPhrase(words, CONFIRM_WORDS, ['yes', 'yeah', 'yep', 'ya', 'haan', 'han', 'ha', 'haa', 'ok', 'okay', 'confirm', 'confirmed', 'save', 'correct', 'done', 'sahi', 'pakka', 'हाँ', 'हां', 'सही', 'पक्का', 'అవును', 'సరే', 'ஆம்', 'சரி', 'ಹೌದು', 'ಸರಿ', 'सेव', 'कन्फर्म', 'कन्फ़र्म', 'సేవ్', 'కన్ఫర్మ్', 'சேவ்', 'உறுதி', 'உறுதிப்படுத்து', 'ಸೇವ್', 'ದೃಢೀಕರಿಸು'])) return 'confirm';
   if (isControlPhrase(words, CANCEL_WORDS, ['no', 'nope', 'nahi', 'nahin', 'nai', 'cancel', 'discard', 'delete', 'remove', 'mat', 'radd', "don't", 'dont', 'not', 'नहीं', 'नही', 'रद्द', 'मत', 'వద్దు', 'క్యాన్సిల్', 'வேண்டாம்', 'ரத்து', 'ಬೇಡ', 'ರದ್ದು'])) return 'cancel';
   return null;
 }
