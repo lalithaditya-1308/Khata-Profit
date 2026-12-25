@@ -1,0 +1,114 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: light;
+    --c-background: 250 246 236;
+    --c-surface: 255 253 247;
+    --c-field: 255 255 255;
+    --c-border: 230 219 198;
+    --c-ink: 43 39 32;
+    --c-ink-muted: 110 100 85;
+    --c-primary: 47 107 58;
+    --c-primary-hover: 37 86 46;
+    --c-accent: 217 138 43;
+    --c-success: 62 125 58;
+    --c-warning: 184 106 18;
+    --c-danger: 178 58 46;
+    --c-sidebar: 37 86 46;
+    --c-sidebar-hover: 30 72 39;
+    --c-chart-1: 47 107 58;
+    --c-chart-2: 217 138 43;
+    --c-chart-3: 178 58 46;
+    --c-chart-4: 122 92 62;
+  }
+  :root.dark {
+    color-scheme: dark;
+    --c-background: 22 20 17;
+    --c-surface: 32 29 25;
+    --c-field: 43 39 33;
+    --c-border: 64 58 48;
+    --c-ink: 243 238 227;
+    --c-ink-muted: 166 156 139;
+    --c-primary: 66 128 78;
+    --c-primary-hover: 80 148 94;
+    --c-accent: 226 154 71;
+    --c-success: 108 172 104;
+    --c-warning: 228 156 72;
+    --c-danger: 224 110 96;
+    --c-sidebar: 26 42 30;
+    --c-sidebar-hover: 34 54 39;
+    --c-chart-1: 100 175 115;
+    --c-chart-2: 226 154 71;
+    --c-chart-3: 224 110 96;
+    --c-chart-4: 178 148 112;
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply bg-background text-ink font-sans antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid rgb(var(--c-primary));
+    outline-offset: 2px;
+  }
+}
+
+/* Print: paper shows only the page content (for example the stock list). */
+@media print {
+  aside,
+  header,
+  nav,
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+  main {
+    margin-left: 0 !important;
+    padding: 0 !important;
+  }
+}
+
+
+@layer components {
+  .card {
+    @apply rounded-2xl border border-border bg-surface shadow-card;
+  }
+  .label {
+    @apply mb-1 block text-sm font-medium text-ink-muted;
+  }
+  .input {
+    @apply w-full rounded-xl border border-border bg-field px-3 py-2.5 text-base text-ink placeholder:text-ink-muted/60 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20;
+  }
+  .btn {
+    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply btn bg-primary text-white hover:bg-primary-hover;
+  }
+  .btn-outline {
+    @apply btn border border-border bg-surface text-ink hover:bg-background;
+  }
+  .btn-ghost {
+    @apply btn text-ink-muted hover:bg-background hover:text-ink;
+  }
+  .btn-danger {
+    @apply btn bg-danger text-white hover:bg-danger/90;
+  }
+  .btn-sm {
+    @apply min-h-[36px] px-3 py-1.5 text-xs;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold;
+  }
+  .section-title {
+    @apply text-base font-semibold text-ink;
+  }
+}
