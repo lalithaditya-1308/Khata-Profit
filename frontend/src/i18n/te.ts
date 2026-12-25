@@ -242,6 +242,10 @@ export const te: Record<string, string> = {
   'agent.notUnderstood': 'అర్థం కాలేదు. ఇలా చెప్పండి: "ఖర్చు 450 రూపాయలు విద్యుత్" లేదా "నోట్: సప్లయర్‌కు ఫోన్ చేయండి".',
   'agent.voiceHint': 'మాట్లాడే భాష',
   'agent.auto': 'స్వయంగా గుర్తించండి',
+  'agent.paused': 'వాయిస్ ఆగింది',
+  'agent.pausedHint': '"వినడం ప్రారంభించు" అనండి, మళ్లీ వింటుంది.',
+  'agent.resumed': 'మళ్లీ వింటోంది',
+  'agent.start': 'ప్రారంభించు',
 
   'customer.title': 'Good Vibes Kirana Store',
   'customer.search': 'వస్తువులు వెతకండి...',

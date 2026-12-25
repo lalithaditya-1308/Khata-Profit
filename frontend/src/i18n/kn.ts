@@ -242,6 +242,10 @@ export const kn: Record<string, string> = {
   'agent.notUnderstood': 'ಅರ್ಥವಾಗಲಿಲ್ಲ. ಹೀಗೆ ಹೇಳಿ: "ಖರ್ಚು 450 ರೂಪಾಯಿ ವಿದ್ಯುತ್" ಅಥವಾ "ಟಿಪ್ಪಣಿ: ಪೂರೈಕೆದಾರರಿಗೆ ಫೋನ್ ಮಾಡಿ".',
   'agent.voiceHint': 'ಮಾತನಾಡುವ ಭಾಷೆ',
   'agent.auto': 'ತಾನಾಗಿಯೇ ಗುರುತಿಸಿ',
+  'agent.paused': 'ಧ್ವನಿ ವಿರಾಮಗೊಂಡಿದೆ',
+  'agent.pausedHint': '"ಕೇಳಲು ಪ್ರಾರಂಭಿಸು" ಹೇಳಿ, ಮತ್ತೆ ಕೇಳುತ್ತದೆ.',
+  'agent.resumed': 'ಮತ್ತೆ ಕೇಳುತ್ತಿದೆ',
+  'agent.start': 'ಪ್ರಾರಂಭಿಸು',
 
   'customer.title': 'Good Vibes Kirana Store',
   'customer.search': 'ವಸ್ತುಗಳನ್ನು ಹುಡುಕಿ...',

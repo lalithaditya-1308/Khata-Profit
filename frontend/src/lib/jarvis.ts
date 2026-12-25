@@ -48,9 +48,14 @@ function parseTheme(text: string): 'light' | 'dark' | null {
   return target;
 }
 
+const LANG_WORD = /(?:language|भाषा|भाषा|భాష|மொழி|ಭಾಷೆ|display|translate)/iu;
+
 function parseLanguage(text: string): string | null {
-  if (!/(?:language|भाषा|భాష|மொழி|ಭಾಷೆ|display|translate)/iu.test(text)) return null;
-  if (/(?:dark|light|theme|मोड|mode)/iu.test(text) && !/(?:language|भाषा|భాష|மொழி|ಭಾಷೆ)/iu.test(text)) return null;
+  const hasLangWord = LANG_WORD.test(text);
+  // "Speak Hindi", "change to Telugu", "हिंदी में बदलो": no word "language" needed.
+  const hasSwitch = /(?:speak|talk|reply|answer|change|switch|set|use|make|convert|बदल|करो|कीजिए|रखो|में|మార్చు|మార్చండి|మాట్లాడు|లో|மாற்று|பேசு|மாற்று|இல்|ಮಾತನಾಡು|ಬದಲಾಯಿಸು|ಮಾತನಾಡು)/iu.test(text);
+  if (!hasLangWord && !hasSwitch) return null;
+  if (/(?:dark|light|theme|मोड|mode)/iu.test(text) && !hasLangWord) return null;
   const lower = text.toLowerCase();
   let best: { code: string; index: number } | null = null;
   for (const l of LANGUAGES) {
@@ -208,6 +213,23 @@ export function mentionsSettings(text: string): boolean {
 }
 
 export type VoiceControl = 'stop' | 'confirm' | 'cancel';
+
+/** "Start listening" and the same words in Indian languages. */
+const START_COMMAND =
+  /^(?:start\s+listening|start\s+listen|start\s+voice|start\s+the\s+voice|start\s+voice\s+input|start\s+mic|start\s+the\s+mic|start\s+microphone|voice\s+on|voice\s+input\s+on|turn\s+on\s+voice|turn\s+on\s+the\s+voice|turn\s+on\s+voice\s+input|turn\s+on\s+listening|turn\s+on\s+the\s+mic|turn\s+on\s+mic|mic\s+on|listen\s+to\s+me|listen\s+again|listen\s+now|listen|resume\s+listening|resume|wake\s+up|sunna\s+shuru\s+karo|sunna\s+shuru|sunna\s+chalu\s+karo|suno|sunai\s+do|awaaz\s+chalu\s+karo|aawaz\s+chalu\s+karo|awaaz\s+on|voice\s+chalu\s+karo|mic\s+chalu\s+karo|wapas\s+suno|सुनना\s+शुरू\s+करो|सुनना\s+शुरू|सुनो|सुनाई\s+दो|आवाज\s+चालू\s+करो|आवाज़\s+चालू\s+करो|वॉइस\s+चालू\s+करो|वॉयस\s+चालू\s+करो|माइक\s+चालू\s+करो|वापस\s+सुनो|వినడం\s+ప్రారంభించు|వినండి|వినిపించు|వాయిస్\s+ఆన్|మైక్\s+ఆన్|மறுபடியும்\s+கேள்|கேட்க\s+தொடங்கு|கேள்|வாய்ஸ்\s+ஆன்|மைக்\s+ஆன்|ಕೇಳಲು\s+ಪ್ರಾರಂಭಿಸು|ಮತ್ತೆ\s+ಕೇಳು|ಕೇಳು|ವಾಯ್ಸ್\s+ಆನ್|ಮೈಕ್\s+ಆನ್)$/iu;
+
+/** True when the spoken words ask the app to listen again. */
+export function parseStartListening(transcript: string): boolean {
+  const text = transcript
+    .toLowerCase()
+    .replace(/[.,!?;:"'()।]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^(?:please|now|ok|okay)\s+/, '')
+    .replace(/\s+(?:please|now|karo|kar do|kijiye)$/, '')
+    .trim();
+  return !!text && START_COMMAND.test(text);
+}
 
 const STOP_COMMAND =
   /^(?:stop|stop listening|stop voice|stop the voice|stop mic|stop the mic|stop microphone|stop the microphone|voice off|voice input off|turn off voice|turn off the voice|turn off voice input|turn off listening|turn off the mic|turn off mic|mic off|mute|mute mic|mute voice|close voice|exit voice|band karo|sunna band karo|sunna band|voice band karo|voice band|mic band karo|mic band|awaaz band|awaaz band karo|aawaz band|aawaz band karo|ruko|सुनना बंद करो|सुनना बंद|आवाज बंद करो|आवाज बंद|वॉइस बंद करो|वॉइस बंद|वॉयस बंद करो|वॉयस बंद|माइक बंद करो|माइक बंद|रुको|ఆపు|ఆపండి|వినడం ఆపు|వాయిస్ ఆఫ్|మైక్ ఆఫ్|நிறுத்து|நிறுத்துங்கள்|கேட்பதை நிறுத்து|வாய்ஸ் ஆஃப்|ನಿಲ್ಲಿಸು|ಕೇಳುವುದನ್ನು ನಿಲ್ಲಿಸು|ವಾಯ್ಸ್ ಆಫ್)$/iu;

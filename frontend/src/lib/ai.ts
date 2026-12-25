@@ -133,8 +133,11 @@ function keepConfidentSpeech(data: any): string {
   const kept = segs.filter((s) => {
     const noSpeech = typeof s?.no_speech_prob === 'number' ? s.no_speech_prob : 0;
     const logProb = typeof s?.avg_logprob === 'number' ? s.avg_logprob : 0;
-    // High no-speech chance and low word confidence: the model guessed.
-    return !(noSpeech > 0.6 && logProb < -0.7);
+    // Mostly noise, a guess on silence, or words the model is not sure about.
+    if (noSpeech > 0.75) return false;
+    if (noSpeech > 0.5 && logProb < -0.5) return false;
+    if (logProb < -0.9) return false;
+    return true;
   });
   if (kept.length === 0) return '';
   const joined = kept
@@ -162,6 +165,10 @@ export async function transcribeAi(req: {
   const prompt = words.length
     ? `Kirana shop order. Product names: ${words.join(', ')}.`
     : 'Kirana shop order.';
+
+  // Audio shorter than about 0.44 seconds is a click or a small sound, not speech.
+  const audioBytes = Math.floor((req.wavBase64.length * 3) / 4) - 44;
+  if (audioBytes < 14000) return '';
 
   const send = async (format: 'verbose_json' | 'json'): Promise<Response> => {
     const form = new FormData();
@@ -233,6 +240,8 @@ Rules:
 - One sentence can have several steps, in the order said. Example: "Open settings and change the dark mode to light mode" -> [{"type":"navigate","page":"settings"},{"type":"theme","value":"light"}].
 - "confirm", "yes", "haan", "save it" -> confirm. "cancel", "no", "nahi", "discard" -> cancel. "stop listening", "voice off", "band karo" -> stop.
 - "print" or "print products" -> print.
+- If said is only a small sound, cough, background talk, a greeting, or unclear words, reply {"steps":[]}. Do not make a note or any draft for it.
+- A language order such as "speak in Hindi", "change language to Telugu", "switch to Tamil", "Hindi me badlo" -> {"type":"language","value":"<code>"} for that language only.
 - When the shopkeeper asks to change store details (store name, shop phone, address, delivery on or off, delivery fee, or default low stock alert), use storeSettings with only the fields said in this sentence. Copy the name, address, phone, and numbers exactly as said. Do not invent or complete a value. If they also name the settings page, add a navigate step to settings first.
 - If the shopkeeper asks a question about stock, price, sales, or money, answer in one short sentence from the store data, in the shopkeeper's language: {"type":"answer","text":"..."}.
 - If a pending draft is shown and the shopkeeper changes a value or says yes/no, use confirm, cancel, or a new draft as needed.

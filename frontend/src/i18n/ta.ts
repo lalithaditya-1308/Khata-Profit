@@ -242,6 +242,10 @@ export const ta: Record<string, string> = {
   'agent.notUnderstood': 'புரியவில்லை. இப்படிச் சொல்லுங்கள்: "செலவு 450 ரூபாய் மின்சாரம்" அல்லது "குறிப்பு: சப்ளையரை அழை".',
   'agent.voiceHint': 'பேசும் மொழி',
   'agent.auto': 'தானாக கண்டறி',
+  'agent.paused': 'குரல் நிற்கிறது',
+  'agent.pausedHint': '"கேட்க தொடங்கு" சொல்லுங்கள், மீண்டும் கேட்கும்.',
+  'agent.resumed': 'மீண்டும் கேட்கிறது',
+  'agent.start': 'தொடங்கு',
 
   'customer.title': 'Good Vibes Kirana Store',
   'customer.search': 'பொருட்களைத் தேடுங்கள்...',

@@ -7,6 +7,7 @@ import { useShop } from '../data/store';
 import { useTheme } from '../lib/theme';
 import {
   parseJarvisCommands,
+  parseStartListening,
   parseStoreSettings,
   parseVoiceControl,
   mentionsSettings,
@@ -37,10 +38,16 @@ import {
   transcribeAi,
   type AiStep,
 } from '../lib/ai';
-import { getSpeechRecognition, readSpeechEvent, type SpeechRec } from '../lib/speech';
+import {
+  getSpeechRecognition,
+  isMeaningfulOrder,
+  isNoiseSpeech,
+  readSpeechEvent,
+  type SpeechRec,
+} from '../lib/speech';
 import { VoiceRecorder, transcribeWispr } from '../lib/wispr';
 import { browserLocaleFor, useVoice } from '../lib/voice';
-import type { Draft, DraftPayload, Product, StoreSettings } from '../types';
+import type { Draft, DraftPayload, Lang, Product, StoreSettings } from '../types';
 import { DraftCard, draftSummary } from './DraftCard';
 import { Icon } from './Icon';
 
@@ -70,9 +77,18 @@ export function AgentPanel({ open, onClose }: { open: boolean; onClose: () => vo
   const [error, setError] = useState<string | null>(null);
   const [draftId, setDraftId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [paused, setPaused] = useState(false);
+  const pausedRef = useRef(false);
   const recRef = useRef<SpeechRec | null>(null);
+  const wakeRef = useRef<SpeechRec | null>(null);
+  const wakeWantRef = useRef(false);
+  const wakeRestartRef = useRef<number | null>(null);
+  const wakeRecorderRef = useRef<VoiceRecorder | null>(null);
+  const startWakeRef = useRef<() => void>(() => {});
+  const resumePauseRef = useRef<() => void>(() => {});
   const recorderRef = useRef<VoiceRecorder | null>(null);
   const wantListenRef = useRef(false);
+  const confRef = useRef(0);
   const baseRef = useRef('');
   const finalRef = useRef('');
   const textRef = useRef('');
@@ -120,6 +136,7 @@ export function AgentPanel({ open, onClose }: { open: boolean; onClose: () => vo
     baseRef.current = '';
     finalRef.current = '';
     textRef.current = '';
+    confRef.current = 0;
     setText('');
   };
 
@@ -135,6 +152,144 @@ export function AgentPanel({ open, onClose }: { open: boolean; onClose: () => vo
     }
     setListening(false);
   };
+
+  const clearWakeTimer = () => {
+    if (wakeRestartRef.current !== null) {
+      window.clearTimeout(wakeRestartRef.current);
+      wakeRestartRef.current = null;
+    }
+  };
+
+  const stopWake = () => {
+    wakeWantRef.current = false;
+    clearWakeTimer();
+    const rec = wakeRef.current;
+    wakeRef.current = null;
+    try {
+      rec?.abort();
+    } catch {
+      // ignore
+    }
+    const wr = wakeRecorderRef.current;
+    wakeRecorderRef.current = null;
+    wr?.cancel();
+  };
+
+  /**
+   * While paused, keep only a small wake listener open. It looks for
+   * "start listening" and throws away all other sounds.
+   */
+  const startWake = () => {
+    stopWake();
+    if (!openRef.current || !pausedRef.current) return;
+    wakeWantRef.current = true;
+    if (speechCtor) {
+      try {
+        const rec = new speechCtor();
+        rec.lang = browserLocaleFor(voice.langs, lang);
+        rec.continuous = true;
+        rec.interimResults = true;
+        rec.maxAlternatives = 1;
+        rec.onresult = (event: any) => {
+          if (wakeRef.current !== rec) return;
+          const { finalText, interim } = readSpeechEvent(event);
+          const said = [finalText, interim].filter(Boolean).join(' ').trim();
+          if (said && parseStartListening(said)) resumePauseRef.current();
+        };
+        rec.onerror = (event: any) => {
+          if (wakeRef.current !== rec) return;
+          const code = String(event?.error ?? '');
+          if (code === 'no-speech' || code === 'aborted') return;
+          stopWake();
+        };
+        rec.onend = () => {
+          if (wakeRef.current !== rec) return;
+          if (!wakeWantRef.current || !openRef.current || !pausedRef.current) {
+            wakeRef.current = null;
+            return;
+          }
+          try {
+            rec.start();
+          } catch {
+            wakeRef.current = null;
+            wakeWantRef.current = false;
+          }
+        };
+        wakeRef.current = rec;
+        rec.start();
+        return;
+      } catch {
+        wakeWantRef.current = false;
+        return;
+      }
+    }
+    // No browser voice: the AI or Wispr engine listens and drops all words except the wake words.
+    const recorderReady =
+      voice.engine === 'ai'
+        ? !!(voice.aiKey.trim() && voice.aiBaseUrl.trim() && voice.aiSttModel.trim())
+        : voice.engine === 'wispr'
+          ? !!voice.wisprKey.trim()
+          : false;
+    if (!recorderReady) {
+      wakeWantRef.current = false;
+      return;
+    }
+    const recorder = new VoiceRecorder();
+    wakeRecorderRef.current = recorder;
+    void recorder.start({
+      silenceMs: 1500,
+      maxMs: 15000,
+      onSpeechEnd: (wavBase64) => {
+        if (wakeRecorderRef.current !== recorder) return;
+        wakeRecorderRef.current = null;
+        void speakToText(wavBase64)
+          .then((words) => {
+            if (!openRef.current || !pausedRef.current) return;
+            if (parseStartListening(words)) resumePauseRef.current();
+            else startWakeRef.current();
+          })
+          .catch(() => {
+            if (openRef.current && pausedRef.current) startWakeRef.current();
+          });
+      },
+      onError: () => {
+        if (wakeRecorderRef.current === recorder) wakeRecorderRef.current = null;
+        wakeWantRef.current = false;
+      },
+    });
+  };
+  startWakeRef.current = startWake;
+
+  /** "Stop listening": pause the voice but keep the wake words open. */
+  const pauseVoice = () => {
+    clearIdleTimer();
+    clearRestartTimer();
+    stopBrowser();
+    cancelRecorder();
+    clearHeard();
+    setError(null);
+    setDraftId(null);
+    draftIdRef.current = null;
+    setThinking(false);
+    setTranscribing(false);
+    clearNotice();
+    pausedRef.current = true;
+    setPaused(true);
+    startWakeRef.current();
+  };
+
+  /** "Start listening" (or the Start button): listen for orders again. */
+  const resumeFromPause = () => {
+    stopWake();
+    if (!openRef.current) return;
+    pausedRef.current = false;
+    setPaused(false);
+    clearHeard();
+    setError(null);
+    showNotice(t('agent.resumed'));
+    resumeListening(200);
+  };
+  resumePauseRef.current = resumeFromPause;
 
   const cancelRecorder = () => {
     const rec = recorderRef.current;
@@ -153,9 +308,12 @@ export function AgentPanel({ open, onClose }: { open: boolean; onClose: () => vo
     clearIdleTimer();
     clearNoticeTimer();
     clearRestartTimer();
+    stopWake();
     stopBrowser();
     cancelRecorder();
     clearHeard();
+    pausedRef.current = false;
+    setPaused(false);
     setListening(false);
     setTranscribing(false);
     setThinking(false);
@@ -191,36 +349,42 @@ export function AgentPanel({ open, onClose }: { open: boolean; onClose: () => vo
     }, delay);
   };
 
+  /** Send recorded speech to the chosen voice engine and get the words. */
+  const speakToText = async (wavBase64: string): Promise<string> => {
+    const res =
+      voice.engine === 'ai'
+        ? {
+            text: await transcribeAi({
+              key: voice.aiKey,
+              baseUrl: voice.aiBaseUrl,
+              model: voice.aiSttModel,
+              wavBase64,
+              languages: voice.langs,
+              contextWords: state.products.map((p) => p.name).slice(0, 60),
+            }),
+          }
+        : await transcribeWispr({
+            key: voice.wisprKey,
+            wavBase64,
+            languages: voice.langs,
+            contextWords: state.products.map((p) => p.name).slice(0, 60),
+          });
+    return res.text.trim();
+  };
+
   /** Write the recorded audio with the chosen voice engine, then run the order. */
   const transcribe = async (wavBase64: string) => {
     setListening(false);
     setTranscribing(true);
     setError(null);
     try {
-      const res =
-        voice.engine === 'ai'
-          ? {
-              text: await transcribeAi({
-                key: voice.aiKey,
-                baseUrl: voice.aiBaseUrl,
-                model: voice.aiSttModel,
-                wavBase64,
-                languages: voice.langs,
-                contextWords: state.products.map((p) => p.name).slice(0, 60),
-              }),
-            }
-          : await transcribeWispr({
-              key: voice.wisprKey,
-              wavBase64,
-              languages: voice.langs,
-              contextWords: state.products.map((p) => p.name).slice(0, 60),
-            });
+      const said = await speakToText(wavBase64);
       if (!openRef.current) return;
-      const said = res.text.trim();
       setTranscribing(false);
-      if (!said) {
-        setError(t('agent.nothingHeard'));
-        resumeListening(600);
+      // A click or a small background sound is not an order. Ignore it without an error.
+      if (!said || isNoiseSpeech(said)) {
+        clearHeard();
+        resumeListening(500);
         return;
       }
       setText(said);
@@ -297,12 +461,24 @@ export function AgentPanel({ open, onClose }: { open: boolean; onClose: () => vo
 
       rec.onresult = (event: any) => {
         if (recRef.current !== rec) return;
-        const { finalText, interim } = readSpeechEvent(event);
+        const { finalText, interim, confidence } = readSpeechEvent(event);
         finalRef.current = finalText;
+        if (confidence > 0) {
+          confRef.current = confRef.current > 0 ? Math.min(confRef.current, confidence) : confidence;
+        }
         const full = [baseRef.current, finalText, interim].filter(Boolean).join(' ');
         textRef.current = full;
         setText(full);
-        if (finalText || interim) {
+        if (finalText) {
+          // Drop small sounds, filler words, and guesses the browser is not sure about.
+          const good =
+            isMeaningfulOrder(finalText) && !(confRef.current > 0 && confRef.current < 0.45);
+          if (!good) {
+            finalRef.current = '';
+            textRef.current = [baseRef.current, interim].filter(Boolean).join(' ');
+            setText(textRef.current);
+            return;
+          }
           clearNotice();
           // After 1.5 seconds of no new words, run the order without a tap,
           // then listen again for the next order.
@@ -313,6 +489,8 @@ export function AgentPanel({ open, onClose }: { open: boolean; onClose: () => vo
             const said = textRef.current.trim();
             if (said) runRef.current(said);
           }, 1500);
+        } else if (interim) {
+          clearNotice();
         }
       };
       rec.onerror = (event: any) => {
@@ -363,6 +541,9 @@ export function AgentPanel({ open, onClose }: { open: boolean; onClose: () => vo
   // Open: start listening at once and stay on. Close: stop the mic and clear everything.
   useEffect(() => {
     if (open) {
+      stopWake();
+      pausedRef.current = false;
+      setPaused(false);
       setDraftId(null);
       draftIdRef.current = null;
       setNotice(null);
@@ -383,6 +564,8 @@ export function AgentPanel({ open, onClose }: { open: boolean; onClose: () => vo
       clearIdleTimer();
       clearNoticeTimer();
       clearRestartTimer();
+      stopWake();
+      pausedRef.current = false;
       wantListenRef.current = false;
       const rec = recRef.current;
       recRef.current = null;
@@ -492,6 +675,19 @@ export function AgentPanel({ open, onClose }: { open: boolean; onClose: () => vo
     return changed;
   };
 
+  /**
+   * Change the app language everywhere: text, saved store preference, and
+   * the voice listening language, so the next words use the new language.
+   */
+  const applyLanguage = (code: string) => {
+    const next = code as Lang;
+    setLang(next);
+    voice.setLangs([code]);
+    if (state.settings.preferredLanguage !== next) {
+      updateSettings({ ...state.settings, preferredLanguage: next });
+    }
+  };
+
   /** Run Jarvis orders (theme, language, voice, print) and return the result. */
   const runActions = (actions: JarvisAction[]): { msgs: string[]; path: string | null; print: boolean } => {
     const msgs: string[] = [];
@@ -502,7 +698,7 @@ export function AgentPanel({ open, onClose }: { open: boolean; onClose: () => vo
         setTheme(a.value);
         msgs.push(t(a.value === 'light' ? 'jarvis.lightOn' : 'jarvis.darkOn'));
       } else if (a.type === 'language') {
-        setLang(a.value);
+        applyLanguage(a.value);
         msgs.push(`${t('settings.language')}: ${languageName(a.value)}`);
       } else if (a.type === 'voiceEngine') {
         voice.setEngine(a.value);
@@ -574,7 +770,7 @@ export function AgentPanel({ open, onClose }: { open: boolean; onClose: () => vo
 
     for (const s of steps) {
       if (s.type === 'stop') {
-        closeAll();
+        pauseVoice();
         return;
       }
       if (s.type === 'confirm' || s.type === 'cancel') {
@@ -644,7 +840,7 @@ export function AgentPanel({ open, onClose }: { open: boolean; onClose: () => vo
         continue;
       }
       if (s.type === 'language') {
-        setLang(s.value);
+        applyLanguage(s.value);
         msgs.push(`${t('settings.language')}: ${languageName(s.value)}`);
         acted = true;
         continue;
@@ -913,9 +1109,20 @@ export function AgentPanel({ open, onClose }: { open: boolean; onClose: () => vo
 
     const control = parseVoiceControl(transcript);
 
-    // "Stop listening": turn the voice mode off and close the bar.
+    // "Stop listening": pause the voice. The bar stays open and waits for
+    // "start listening", so no screen tap is needed to speak again.
     if (control === 'stop') {
-      closeAll();
+      pauseVoice();
+      return;
+    }
+    if (pausedRef.current && parseStartListening(transcript)) {
+      resumeFromPause();
+      return;
+    }
+    // Small sounds and background noise: ignore them and keep listening.
+    if (!control && isNoiseSpeech(transcript)) {
+      clearHeard();
+      resumeListening(300);
       return;
     }
 
@@ -971,7 +1178,8 @@ export function AgentPanel({ open, onClose }: { open: boolean; onClose: () => vo
             }
             if (steps.length === 0) {
               clearHeard();
-              setError(t('voice.tryAgain'));
+              // Noise gives an empty reply. Do not show an error for it.
+              if (isMeaningfulOrder(transcript)) setError(t('voice.tryAgain'));
               resumeListening();
               return;
             }
@@ -1018,7 +1226,8 @@ export function AgentPanel({ open, onClose }: { open: boolean; onClose: () => vo
           }
           if (steps.length === 0) {
             clearHeard();
-            setError(t('agent.notUnderstood'));
+            // Noise gives an empty reply. Do not show an error for it.
+            if (isMeaningfulOrder(transcript)) setError(t('agent.notUnderstood'));
             resumeListening();
             return;
           }
@@ -1076,6 +1285,11 @@ export function AgentPanel({ open, onClose }: { open: boolean; onClose: () => vo
                 <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-danger" />
                 {t('agent.listening')}
               </span>
+            ) : paused ? (
+              <span className="flex items-center gap-2">
+                <span className="h-2.5 w-2.5 rounded-full bg-ink-muted" />
+                {t('agent.paused')}
+              </span>
             ) : transcribing ? (
               <span className="flex items-center gap-2">
                 <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-accent" />
@@ -1100,7 +1314,9 @@ export function AgentPanel({ open, onClose }: { open: boolean; onClose: () => vo
             <Icon name="close" />
           </button>
         </div>
-        <p className="mt-1 text-[11px] text-ink-muted">{t('agent.alwaysOnHint')}</p>
+        <p className="mt-1 text-[11px] text-ink-muted">
+          {paused ? t('agent.pausedHint') : t('agent.alwaysOnHint')}
+        </p>
 
         {notice && (
           <div className="mt-2 flex items-start gap-2 rounded-xl border border-success/30 bg-success/10 px-2.5 py-2">
@@ -1118,7 +1334,20 @@ export function AgentPanel({ open, onClose }: { open: boolean; onClose: () => vo
           </div>
         )}
 
-        {!draft && (
+        {!draft && paused && (
+          <div className="mt-2 flex gap-2">
+            <button type="button" className="btn-primary btn-sm flex-1" onClick={resumeFromPause}>
+              <Icon name="mic" className="h-4 w-4" />
+              {t('agent.start')}
+            </button>
+            <button type="button" className="btn-outline btn-sm flex-1" onClick={closeAll}>
+              <Icon name="stop" className="h-4 w-4" />
+              {t('agent.stop')}
+            </button>
+          </div>
+        )}
+
+        {!draft && !paused && (
           <>
             <input
               className="input mt-2 !py-2"

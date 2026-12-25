@@ -242,6 +242,10 @@ export const hi: Record<string, string> = {
   'agent.notUnderstood': 'समझ नहीं आया। ऐसे कहें: "खर्च 450 रुपये बिजली" या "नोट: सप्लायर को फोन करें"।',
   'agent.voiceHint': 'बोलने की भाषा',
   'agent.auto': 'खुद पहचानें',
+  'agent.paused': 'आवाज़ रुकी है',
+  'agent.pausedHint': '"सुनना शुरू करो" कहें, फिर सुनने लगेगा।',
+  'agent.resumed': 'फिर सुन रहा है',
+  'agent.start': 'शुरू करें',
 
   'customer.title': 'Good Vibes Kirana Store',
   'customer.search': 'सामान खोजें...',
