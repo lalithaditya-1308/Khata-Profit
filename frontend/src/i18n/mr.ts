@@ -149,6 +149,9 @@ export const mr: Record<string, string> = {
   'products.confirmDelete': 'हे उत्पादन हटवायचे?',
   'products.empty': 'अजून उत्पादने नाहीत. पहिले उत्पादन जोडा.',
   'products.saved': 'उत्पादन जतन झाले',
+  'products.updated': 'आधीचे उत्पादन अपडेट झाले',
+  'products.update': 'उत्पादन अपडेट करा',
+  'products.existsHint': 'हे उत्पादन आधीच आहे. सेव केल्यावर ते अपडेट होईल.',
   'products.translations': 'इतर भाषांतील नावे',
   'products.fromPurchase': 'खर्च खरेदीतून येतो',
 

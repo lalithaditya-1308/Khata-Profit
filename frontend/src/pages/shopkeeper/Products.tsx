@@ -8,7 +8,12 @@ import { Icon } from '../../components/Icon';
 import { VoiceFill } from '../../components/VoiceFill';
 import { PageHeader, Stat, Stats } from '../../components/ui';
 import { parseProductSpeech, type ProductSpeechFields } from '../../lib/agentParser';
-import { hasProductFields, setProductFormBridge } from '../../lib/productForm';
+import {
+  hasProductFields,
+  productMatchesName,
+  resolveProductSave,
+  setProductFormBridge,
+} from '../../lib/productForm';
 
 const UNITS: Unit[] = ['piece', 'kg', 'litre', 'packet', 'dozen'];
 
@@ -56,6 +61,23 @@ function emptyForm(defaultThreshold: number): FormState {
   };
 }
 
+/** Fill the form with the product's values for editing. */
+function formFromProduct(p: Product): FormState {
+  return {
+    id: p.id,
+    name: p.name,
+    category: p.category,
+    unit: p.unit,
+    priceRupees: String(p.pricePaise / 100),
+    costRupees: String(p.costPaise / 100),
+    physicalStock: String(p.physicalStock),
+    reservedStock: p.reservedStock,
+    lowStockThreshold: String(p.lowStockThreshold),
+    isActive: p.isActive,
+    nameI18n: { ...(p.nameI18n ?? {}) },
+  };
+}
+
 /** Products: the product list and the stock you have now, in one place. */
 export function Products() {
   const { t, lang } = useI18n();
@@ -65,7 +87,7 @@ export function Products() {
   const [query, setQuery] = useState('');
   const [form, setForm] = useState<FormState | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
+  const [savedMsg, setSavedMsg] = useState<string | null>(null);
   const printedRef = useRef(false);
   const submitRef = useRef<() => void>(() => {});
   const formOpen = form !== null;
@@ -76,10 +98,15 @@ export function Products() {
   useEffect(() => {
     const st = location.state as { addProduct?: ProductSpeechFields; print?: boolean } | null;
     if (st?.addProduct) {
-      const base = emptyForm(state.settings.defaultLowStockThreshold);
+      // A product with this name already exists? Open it for update, not a new one.
+      const spoken = st.addProduct;
+      const existing = spoken.name
+        ? state.products.find((p) => productMatchesName(p, spoken.name ?? ''))
+        : undefined;
+      const base = existing ? formFromProduct(existing) : emptyForm(state.settings.defaultLowStockThreshold);
       setError(null);
-      setSaved(false);
-      setForm(applyProductFields(base, st.addProduct));
+      setSavedMsg(null);
+      setForm(applyProductFields(base, spoken));
       navigate(location.pathname, { replace: true, state: null });
       return;
     }
@@ -123,27 +150,21 @@ export function Products() {
 
   const openNew = () => {
     setError(null);
-    setSaved(false);
+    setSavedMsg(null);
     setForm(emptyForm(state.settings.defaultLowStockThreshold));
   };
 
   const openEdit = (p: Product) => {
     setError(null);
-    setSaved(false);
-    setForm({
-      id: p.id,
-      name: p.name,
-      category: p.category,
-      unit: p.unit,
-      priceRupees: String(p.pricePaise / 100),
-      costRupees: String(p.costPaise / 100),
-      physicalStock: String(p.physicalStock),
-      reservedStock: p.reservedStock,
-      lowStockThreshold: String(p.lowStockThreshold),
-      isActive: p.isActive,
-      nameI18n: { ...(p.nameI18n ?? {}) },
-    });
+    setSavedMsg(null);
+    setForm(formFromProduct(p));
   };
+
+  /** In an Add form, the product that already has the typed name. Save updates it. */
+  const nameMatch = useMemo(() => {
+    if (!form || form.id !== null || !form.name.trim()) return undefined;
+    return state.products.find((p) => productMatchesName(p, form.name));
+  }, [form, state.products]);
 
   const submit = () => {
     if (!form) return;
@@ -151,6 +172,10 @@ export function Products() {
     const cost = Number(form.costRupees);
     const stock = Number(form.physicalStock);
     const threshold = Number(form.lowStockThreshold);
+    // Same name already in the list: update that product instead of adding a second one.
+    const existing =
+      form.id === null ? state.products.find((p) => productMatchesName(p, form.name)) : undefined;
+    const reserved = existing ? existing.reservedStock : form.reservedStock;
     if (
       !form.name.trim() ||
       form.priceRupees === '' ||
@@ -161,7 +186,7 @@ export function Products() {
       cost < 0 ||
       !Number.isFinite(stock) ||
       stock < 0 ||
-      stock < form.reservedStock ||
+      stock < reserved ||
       !Number.isFinite(threshold) ||
       threshold < 0
     ) {
@@ -173,23 +198,27 @@ export function Products() {
       const v = form.nameI18n[l]?.trim();
       if (v) i18nClean[l] = v;
     }
-    const product: Product = {
-      id: form.id ?? uid('p'),
-      name: form.name.trim(),
-      nameI18n: i18nClean,
-      category: form.category.trim() || 'General',
-      unit: form.unit,
-      pricePaise: Math.round(price * 100),
-      costPaise: Math.round(cost * 100),
-      physicalStock: Math.round(stock * 1000) / 1000,
-      reservedStock: form.reservedStock,
-      lowStockThreshold: threshold,
-      isActive: form.isActive,
-    };
+    const { product, updated } = resolveProductSave(
+      state.products,
+      {
+        id: form.id,
+        name: form.name,
+        nameI18n: i18nClean,
+        category: form.category.trim(),
+        unit: form.unit,
+        pricePaise: Math.round(price * 100),
+        costPaise: Math.round(cost * 100),
+        physicalStock: Math.round(stock * 1000) / 1000,
+        reservedStock: form.reservedStock,
+        lowStockThreshold: threshold,
+        isActive: form.isActive,
+      },
+      () => uid('p'),
+    );
     saveProduct(product);
     setForm(null);
-    setSaved(true);
-    window.setTimeout(() => setSaved(false), 2500);
+    setSavedMsg(t(updated ? 'products.updated' : 'products.saved'));
+    window.setTimeout(() => setSavedMsg(null), 2500);
   };
 
   submitRef.current = submit;
@@ -246,8 +275,8 @@ export function Products() {
         </p>
       </div>
 
-      {saved && (
-        <p className="mb-3 rounded-xl bg-success/10 px-3 py-2 text-sm font-medium text-success print:hidden">{t('products.saved')}</p>
+      {savedMsg && (
+        <p className="mb-3 rounded-xl bg-success/10 px-3 py-2 text-sm font-medium text-success print:hidden">{savedMsg}</p>
       )}
 
       <div className="print:hidden">
@@ -414,6 +443,9 @@ export function Products() {
               <div>
                 <label className="label" htmlFor="p-name">{t('products.name')}</label>
                 <input id="p-name" className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+                {nameMatch && (
+                  <p className="mt-1 text-[11px] font-medium text-primary">{t('products.existsHint')}</p>
+                )}
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
@@ -455,7 +487,7 @@ export function Products() {
               {error && <p className="text-sm font-medium text-danger">{error}</p>}
               <div className="flex gap-2 pt-1">
                 <button type="button" className="btn-primary flex-1" onClick={submit}>
-                  {t('common.save')}
+                  {nameMatch ? t('products.update') : t('common.save')}
                 </button>
                 <button type="button" className="btn-outline flex-1" onClick={() => setForm(null)}>
                   {t('common.cancel')}

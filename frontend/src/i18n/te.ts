@@ -149,6 +149,9 @@ export const te: Record<string, string> = {
   'products.confirmDelete': 'ఈ ఉత్పత్తిని తొలగించాలా?',
   'products.empty': 'ఇంకా ఉత్పత్తులు లేవు. మొదటి ఉత్పత్తిని జోడించండి.',
   'products.saved': 'ఉత్పత్తి సేవ్ అయింది',
+  'products.updated': 'ఉన్న ఉత్పత్తి అప్‌డేట్ అయింది',
+  'products.update': 'ఉత్పత్తిని అప్‌డేట్ చేయండి',
+  'products.existsHint': 'ఈ ఉత్పత్తి ఇప్పటికే ఉంది. సేవ్ చేస్తే అది అప్‌డేట్ అవుతుంది.',
   'products.translations': 'ఇతర భాషల్లో పేర్లు',
   'products.fromPurchase': 'ఖర్చు కొనుగోళ్ల నుంచి వస్తుంది',
 

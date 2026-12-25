@@ -149,6 +149,9 @@ export const ta: Record<string, string> = {
   'products.confirmDelete': 'இந்த பொருளை நீக்கவா?',
   'products.empty': 'இன்னும் பொருட்கள் இல்லை. முதல் பொருளைச் சேருங்கள்.',
   'products.saved': 'பொருள் சேமிக்கப்பட்டது',
+  'products.updated': 'ஏற்கனவே உள்ள பொருள் புதுப்பிக்கப்பட்டது',
+  'products.update': 'பொருளை புதுப்பி',
+  'products.existsHint': 'இந்த பொருள் ஏற்கனவே உள்ளது. சேமித்தால் அது புதுப்பிக்கப்படும்.',
   'products.translations': 'மற்ற மொழிகளில் பெயர்கள்',
   'products.fromPurchase': 'விலை வாங்குதலில் இருந்து வரும்',
 

@@ -162,6 +162,9 @@ export const en: Record<string, string> = {
   'products.confirmDelete': 'Delete this product?',
   'products.empty': 'No products yet. Add your first product.',
   'products.saved': 'Product saved',
+  'products.updated': 'Existing product updated',
+  'products.update': 'Update product',
+  'products.existsHint': 'This product already exists. Save will update it.',
   'products.translations': 'Names in other languages',
   'products.fromPurchase': 'Changes with the last purchase',
 

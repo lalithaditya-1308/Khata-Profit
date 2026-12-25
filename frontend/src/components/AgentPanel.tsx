@@ -27,6 +27,7 @@ import {
   fillProductForm,
   hasProductFields,
   isProductFormOpen,
+  productMatchesName,
   saveProductForm,
 } from '../lib/productForm';
 import {
@@ -644,7 +645,7 @@ export function AgentPanel({ open, onOpen, onClose }: { open: boolean; onOpen: (
       return Number.isFinite(n) && n >= 0 ? n : fallback;
     };
     const threshold = num(f.threshold, state.settings.defaultLowStockThreshold);
-    const existing = state.products.find((p) => p.name.trim().toLowerCase() === name.toLowerCase());
+    const existing = state.products.find((p) => productMatchesName(p, name));
     const unit = f.unit ?? existing?.unit ?? 'piece';
     const product: Product = existing
       ? {

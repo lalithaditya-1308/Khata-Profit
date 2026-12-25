@@ -149,6 +149,9 @@ export const kn: Record<string, string> = {
   'products.confirmDelete': 'ಈ ಉತ್ಪನ್ನ ಅಳಿಸುವುದೇ?',
   'products.empty': 'ಇನ್ನೂ ಉತ್ಪನ್ನಗಳಿಲ್ಲ. ಮೊದಲ ಉತ್ಪನ್ನ ಸೇರಿಸಿ.',
   'products.saved': 'ಉತ್ಪನ್ನ ಉಳಿಸಲಾಗಿದೆ',
+  'products.updated': 'ಇರುವ ಉತ್ಪನ್ನ ಅಪ್‌ಡೇಟ್ ಆಗಿದೆ',
+  'products.update': 'ಉತ್ಪನ್ನ ಅಪ್‌ಡೇಟ್ ಮಾಡಿ',
+  'products.existsHint': 'ಈ ಉತ್ಪನ್ನ ಈಗಾಗಾಲೇ ಇದೆ. ಸೇವ್ ಮಾಡಿದರೆ ಅದು ಅಪ್‌ಡೇಟ್ ಆಗುತ್ತದೆ.',
   'products.translations': 'ಇತರ ಭಾಷೆಗಳಲ್ಲಿ ಹೆಸರುಗಳು',
   'products.fromPurchase': 'ವೆಚ್ಚ ಖರೀದಿಯಿಂದ ಬರುತ್ತದೆ',
 
