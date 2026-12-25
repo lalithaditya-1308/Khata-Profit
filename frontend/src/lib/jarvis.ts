@@ -1,0 +1,256 @@
+import { LANGUAGES } from './languages';
+import type { VoiceEngine } from './voice';
+
+/**
+ * Jarvis: understand orders that change app settings, not only open pages.
+ * Works with English and Indian language words, for example:
+ * "Open settings and change the dark mode to light mode"
+ * "turn on dark mode", "change language to Hindi", "use Wispr Flow", "print products"
+ */
+export type JarvisAction =
+  | { type: 'theme'; value: 'light' | 'dark' }
+  | { type: 'language'; value: string }
+  | { type: 'voiceEngine'; value: VoiceEngine }
+  | { type: 'print' };
+
+const DARK_TOKEN = /(?:\bdark\b|डार्क|డార్క్|டார்க்|ಡಾರ್ಕ್|డార్క్\s*మోడ్|डार्क\s*मोड)/giu;
+const LIGHT_TOKEN = /(?:\blight\b|लाइट|हल्का|हल्की|लाइट\s*मोड|లైట్|லைட்|ಲೈಟ್|ಲೈಟ್\s*ಮೋಡ್)/giu;
+const THEME_CONTEXT =
+  /(?:mode|theme|appearance|डार्क|लाइट|डार्क\s*मोड|डार्क\s*थीम|డార్క్|டார்க்|ಡಾರ್ಕ್|turn|switch|change|make|set|enable|disable|करो|बदल|మార్చ|மாற்ற|ಬದಲಾಯಿಸ|ಮಾಡು)/iu;
+
+function parseTheme(text: string): 'light' | 'dark' | null {
+  const hasDark = /(?:\bdark\b|डार्क|డార్క్|டார்க்|ಡಾರ್ಕ್)/iu.test(text);
+  const hasLight = /(?:\blight\b|लाइट|हल्का|हल्की|లైట్|லைட்|ಲೈಟ್)/iu.test(text);
+  if (!hasDark && !hasLight) return null;
+  if (!THEME_CONTEXT.test(text)) return null;
+
+  // "Turn off dark mode" means light. "Turn off light mode" means dark.
+  if (/(?:turn\s+off|switch\s+off|disable|remove|बंद\s*करो|बंद\s*कर|ఆఫ్\s*చేయి|ఆఫ్\s*செய்|ಆಫ್\s*ಮಾಡು)/iu.test(text)) {
+    if (hasDark && !hasLight) return 'light';
+    if (hasLight && !hasDark) return 'dark';
+  }
+
+  // "Change the dark mode to light mode": the last mode word is the target.
+  let target: 'light' | 'dark' | null = null;
+  let lastIndex = -1;
+  for (const token of text.matchAll(DARK_TOKEN)) {
+    if ((token.index ?? -1) > lastIndex) {
+      lastIndex = token.index ?? -1;
+      target = 'dark';
+    }
+  }
+  for (const token of text.matchAll(LIGHT_TOKEN)) {
+    if ((token.index ?? -1) > lastIndex) {
+      lastIndex = token.index ?? -1;
+      target = 'light';
+    }
+  }
+  return target;
+}
+
+function parseLanguage(text: string): string | null {
+  if (!/(?:language|भाषा|భాష|மொழி|ಭಾಷೆ|display|translate)/iu.test(text)) return null;
+  if (/(?:dark|light|theme|मोड|mode)/iu.test(text) && !/(?:language|भाषा|భాష|மொழி|ಭಾಷೆ)/iu.test(text)) return null;
+  const lower = text.toLowerCase();
+  let best: { code: string; index: number } | null = null;
+  for (const l of LANGUAGES) {
+    for (const key of [l.english.toLowerCase(), l.name.toLowerCase()]) {
+      if (key.length < 3) continue;
+      const idx = lower.lastIndexOf(key);
+      if (idx >= 0 && (!best || idx > best.index)) best = { code: l.code, index: idx };
+    }
+  }
+  return best?.code ?? null;
+}
+
+function parseVoiceEngine(text: string): VoiceEngine | null {
+  const voiceContext = /(?:voice|engine|mic|speech|use|switch|change|set|enable|वॉइस|वॉयस|आवाज|వాయిస్|குரல்|ಧ್ವನಿ)/iu.test(text);
+  if (!voiceContext) return null;
+  if (/(?:\bai\b|\bwhisper\b|openai|gpt|llm|एआई|విస్పర్|ஏஐ)/iu.test(text)) return 'ai';
+  if (/(?:wispr|विस्पर|విస్పర్|விஸ்பர்|ವಿಸ್ಪರ್)/iu.test(text)) return 'wispr';
+  if (/(?:browser\s*(?:voice|mic|speech)?|chrome\s*(?:voice|mic|speech)?)/iu.test(text)) return 'browser';
+  return null;
+}
+
+/** Read every setting command in one sentence. */
+export function parseJarvisCommands(transcript: string): JarvisAction[] {
+  const text = transcript.trim();
+  if (!text) return [];
+  const actions: JarvisAction[] = [];
+
+  const theme = parseTheme(text);
+  if (theme) actions.push({ type: 'theme', value: theme });
+
+  const language = parseLanguage(text);
+  if (language) actions.push({ type: 'language', value: language });
+
+  const engine = parseVoiceEngine(text);
+  if (engine) actions.push({ type: 'voiceEngine', value: engine });
+
+  if (/(?:\bprint\b|printing|print out|प्रिंट|ప్రింట్|அச்சிடு|ಪ್ರಿಂಟ್)/iu.test(text)) {
+    actions.push({ type: 'print' });
+  }
+
+  return actions;
+}
+
+/** Store details that can be changed by voice. */
+export interface StoreSettingsPatch {
+  name?: string;
+  phone?: string;
+  address?: string;
+  deliveryEnabled?: boolean;
+  deliveryFeeRupees?: number;
+  lowStockThreshold?: number;
+}
+
+/** Take off spoken filler at the end of a value: "... store please save". */
+function trimTail(v: string): string {
+  let s = v
+    .replace(/[.,!?;:"'।]+$/g, '')
+    // "Sharma Kirana and delivery fee 25": the name stops before "and".
+    .replace(/\s+and\s+(?=(?:set|change|update|delivery|phone|mobile|address|low\s*stock|turn|enable|disable)\b).*$/iu, '')
+    .trim();
+  for (let i = 0; i < 3; i += 1) {
+    const next = s
+      .replace(/\s+(?:please|now|save|save it|and save|karo|kar do|kijiye|करो|कर दो|रखो|बदलो|कीजिए|चाहिए)$/iu, '')
+      .replace(/[.,!?;:"'।]+$/g, '')
+      .trim();
+    if (next === s) break;
+    s = next;
+  }
+  return s;
+}
+
+const NAME_PATTERNS: RegExp[] = [
+  /(?:change|set|update|make|keep|put)\s+(?:the\s+|my\s+)?(?:store|shop|dukaan|dukan)\s*(?:name|naam)\s*(?:to|as|is|=|:)?\s*(.+)$/iu,
+  /^(?:store|shop|dukaan|dukan)\s*(?:name|naam)\s*(?:to|is|=|:)?\s*(.+)$/iu,
+  /(?:दुकान|स्टोर)\s*(?:का\s*|की\s*)?नाम\s*(?:को|:)?\s*(.+)$/u,
+  /(?:स్టోర్|దుకాణం|షాప్)\s*పేరు\s*(?:మార్చండి|మార్చు)?\s*:?\s*(.+)$/u,
+  /(?:கடையின்|கடை)\s*பெயர்\s*:?\s*(.+)$/u,
+  /(?:ಅಂಗಡಿಯ|ಅಂಗಡಿ)\s*ಹೆಸರು\s*:?\s*(.+)$/u,
+];
+
+const ADDRESS_PATTERNS: RegExp[] = [
+  /(?:change|set|update)\s+(?:the\s+|my\s+)?(?:store\s+|shop\s+)?address\s*(?:to|as|is|=|:)?\s*(.+)$/iu,
+  /^(?:store\s+|shop\s+)?address\s*(?:to|is|=|:)\s*(.+)$/iu,
+  /(?:पता|पत्ता)\s*(?:बदलो|करो|सेट करो)?\s*(?:को|:)?\s*(.+)$/u,
+  /(?:చిరునామా|முகவரி|ವಿಳಾಸ)\s*:?\s*(.+)$/u,
+];
+
+/**
+ * Read store detail changes from one spoken sentence.
+ * Examples: "change store name to Sharma Kirana", "delivery fee 30",
+ * "turn off delivery", "low stock alert 5", "address 12 MG Road".
+ */
+export function parseStoreSettings(transcript: string): StoreSettingsPatch | null {
+  const text = transcript.trim();
+  if (!text) return null;
+  const patch: StoreSettingsPatch = {};
+
+  for (const re of NAME_PATTERNS) {
+    const m = text.match(re);
+    if (m) {
+      const name = trimTail(m[1]);
+      if (name && !/^(?:please|now)$/iu.test(name)) patch.name = name;
+      break;
+    }
+  }
+
+  for (const re of ADDRESS_PATTERNS) {
+    const m = text.match(re);
+    if (m) {
+      const address = trimTail(m[1]);
+      if (address) patch.address = address;
+      break;
+    }
+  }
+
+  const phoneM = text.match(
+    /(?:phone|mobile|फोन|फ़ोन|मोबाइल|ఫోన్|தொலைபேசி|ಫೋನ್)[^\d+]{0,20}(\+?\d[\d\s-]{6,}\d)/iu,
+  );
+  if (phoneM) {
+    const phone = phoneM[1].replace(/[^\d+]/g, '');
+    if (phone.replace(/\D/g, '').length >= 7) patch.phone = phone;
+  }
+
+  if (/(?:delivery|डिलीवरी|డెలివరీ|டெலிவரி|ಡೆಲಿವರಿ)/iu.test(text)) {
+    // A fee word or a number means the fee, not the on/off switch.
+    if (!/(?:fee|charge|शुल्क|फीस|రుసుము|கட்டணம்|ಶುಲ್ಕ|\d)/iu.test(text)) {
+      if (/(?:\bturn\s+on\b|\bswitch\s+on\b|\benable\b|\bstart\b|\bon\b|चालू|शुरू|ऑन|ఆన్|ஆன்|ಆನ್)/iu.test(text)) {
+        patch.deliveryEnabled = true;
+      } else if (/(?:\bturn\s+off\b|\bswitch\s+off\b|\bdisable\b|\bstop\b|\boff\b|बंद|ఆఫ్|ஆஃப்|ಆಫ್)/iu.test(text)) {
+        patch.deliveryEnabled = false;
+      }
+    }
+    const feeM = text.match(
+      /(?:delivery|डिलीवरी|డెలివరీ|டெலிவரி|ಡೆಲಿವರಿ)[^\d]{0,25}(\d+(?:\.\d+)?)/iu,
+    );
+    if (feeM) {
+      const fee = Number(feeM[1]);
+      if (Number.isFinite(fee) && fee >= 0) patch.deliveryFeeRupees = fee;
+    }
+  }
+
+  const lowM = text.match(
+    /(?:low[\s-]*stock(?:\s*(?:alert|threshold|limit))?|कम\s*स्टॉक(?:\s*(?:चेतावनी|सीमा))?|తక్కువ\s*స్టాక్(?:\s*హెచ్చరిక)?|குறைந்த\s*சரக்கு(?:\s*எச்சரிக்கை)?|ಕಡಿಮೆ\s*ದಾಸ್ತಾನು(?:\s*ಎಚ್ಚರಿಕೆ)?)[^\d]{0,20}(\d+)/iu,
+  );
+  if (lowM) {
+    const n = Number(lowM[1]);
+    if (Number.isFinite(n) && n >= 0) patch.lowStockThreshold = n;
+  }
+
+  return Object.keys(patch).length > 0 ? patch : null;
+}
+
+export function mentionsSettings(text: string): boolean {
+  return /(?:settings?|सेटिंग|सेटिंग्स|సెట్టింగ్|அமைப்புகள்|ಸೆಟ್ಟಿಂಗ್ಸ್)/iu.test(text);
+}
+
+export type VoiceControl = 'stop' | 'confirm' | 'cancel';
+
+const STOP_COMMAND =
+  /^(?:stop|stop listening|stop voice|stop the voice|stop mic|stop the mic|stop microphone|stop the microphone|voice off|voice input off|turn off voice|turn off the voice|turn off voice input|turn off listening|turn off the mic|turn off mic|mic off|mute|mute mic|mute voice|close voice|exit voice|band karo|sunna band karo|sunna band|voice band karo|voice band|mic band karo|mic band|awaaz band|awaaz band karo|aawaz band|aawaz band karo|ruko|सुनना बंद करो|सुनना बंद|आवाज बंद करो|आवाज बंद|वॉइस बंद करो|वॉइस बंद|वॉयस बंद करो|वॉयस बंद|माइक बंद करो|माइक बंद|रुको|ఆపు|ఆపండి|వినడం ఆపు|వాయిస్ ఆఫ్|మైక్ ఆఫ్|நிறுத்து|நிறுத்துங்கள்|கேட்பதை நிறுத்து|வாய்ஸ் ஆஃப்|ನಿಲ್ಲಿಸು|ಕೇಳುವುದನ್ನು ನಿಲ್ಲಿಸು|ವಾಯ್ಸ್ ಆಫ್)$/iu;
+
+const CONFIRM_WORDS = new Set([
+  'yes', 'yeah', 'yep', 'ya', 'haan', 'han', 'ha', 'haa', 'ok', 'okay', 'confirm', 'confirmed', 'save',
+  'correct', 'done', 'sahi', 'pakka', 'हाँ', 'हां', 'सही', 'पक्का', 'అవును', 'సరే', 'ஆம்', 'சரி', 'ಹೌದು', 'ಸರಿ',
+  // small helper words that can sit next to a yes word
+  'it', 'that', 'this', 'please', 'now', 'theek', 'thik', 'hai', 'karo', 'kar', 'do', 'है', 'ठीक', 'करो', 'कर', 'दो',
+]);
+
+const CANCEL_WORDS = new Set([
+  'no', 'nope', 'nahi', 'nahin', 'nai', 'cancel', 'discard', 'delete', 'remove', 'mat', 'radd',
+  "don't", 'dont', 'not', 'नहीं', 'नही', 'रद्द', 'मत', 'वद्दु', 'వద్దు', 'క్యాన్సిల్', 'வேண்டாம்', 'ரத்து', 'ಬೇಡ', 'ರದ್ದು',
+  // small helper words that can sit next to a no word
+  'it', 'that', 'this', 'please', 'now', 'save', 'karo', 'kar', 'do', 'करो', 'कर', 'दो',
+]);
+
+/** True when every word is a control word and at least one is a real yes/no word. */
+function isControlPhrase(words: string[], set: Set<string>, strong: string[]): boolean {
+  if (words.length === 0 || words.length > 6) return false;
+  if (!words.every((w) => set.has(w))) return false;
+  return words.some((w) => strong.includes(w));
+}
+
+/**
+ * Short voice control words. "Stop listening" turns the voice mode off.
+ * "Confirm" and "Cancel" finish the draft on the screen.
+ */
+export function parseVoiceControl(transcript: string): VoiceControl | null {
+  const text = transcript
+    .toLowerCase()
+    .replace(/[.,!?;:"'()।]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!text) return null;
+  const core = text
+    .replace(/^(?:please|now)\s+/, '')
+    .replace(/\s+(?:please|now|karo|kar do|kijiye)$/, '')
+    .trim();
+  if (STOP_COMMAND.test(core)) return 'stop';
+  const words = core.split(' ');
+  if (isControlPhrase(words, CONFIRM_WORDS, ['yes', 'yeah', 'yep', 'ya', 'haan', 'han', 'ha', 'haa', 'ok', 'okay', 'confirm', 'confirmed', 'save', 'correct', 'done', 'sahi', 'pakka', 'हाँ', 'हां', 'सही', 'पक्का', 'అవును', 'సరే', 'ஆம்', 'சரி', 'ಹೌದು', 'ಸರಿ'])) return 'confirm';
+  if (isControlPhrase(words, CANCEL_WORDS, ['no', 'nope', 'nahi', 'nahin', 'nai', 'cancel', 'discard', 'delete', 'remove', 'mat', 'radd', "don't", 'dont', 'not', 'नहीं', 'नही', 'रद्द', 'मत', 'వద్దు', 'క్యాన్సిల్', 'வேண்டாம்', 'ரத்து', 'ಬೇಡ', 'ರದ್ದು'])) return 'cancel';
+  return null;
+}
